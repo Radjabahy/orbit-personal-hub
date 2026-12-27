@@ -6,8 +6,6 @@
 //   2. Gambar kerangka (sidebar + topbar)
 //   3. Gambar isi halaman sesuai rute
 //   4. Kalau data berubah -> gambar ulang isi halaman (simpan otomatis)
-import './styles.css';
-
 import { startRouter, getRoute, navigate, onRouteChange } from './core/router.js';
 import { subscribe } from './core/store.js';
 import { renderShell } from './components/layout.js';
