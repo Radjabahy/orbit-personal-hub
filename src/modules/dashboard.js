@@ -12,11 +12,14 @@ export function renderDashboard() {
     .filter(([date]) => date === today)
     .sort((a, b) => b[1].createdAt.localeCompare(a[1].createdAt));
 
+  const todayBlocks = (state.schedule.blocks || []).filter((b) => b.date === today);
+  const habitsDone = (state.schedule.habits || []).filter((h) => state.schedule.habitLogs?.[today]?.[h.id]).length;
+
   const stats = [
-    { label: 'Saldo bersih', value: 'Rp0', hint: 'Aktif di Fase 5' },
+    { label: 'Blok jadwal hari ini', value: String(todayBlocks.length), hint: 'Fase 2 · aktif' },
+    { label: 'Kebiasaan selesai', value: `${habitsDone}/${(state.schedule.habits || []).length}`, hint: 'Fase 2 · aktif' },
     { label: 'Tugas hari ini', value: '0', hint: 'Aktif di Fase 3' },
-    { label: 'Blok jadwal', value: '0', hint: 'Aktif di Fase 2' },
-    { label: 'Sesi gym', value: '0', hint: 'Aktif di Fase 4' }
+    { label: 'Saldo bersih', value: 'Rp0', hint: 'Aktif di Fase 5' }
   ];
 
   return `
@@ -29,16 +32,16 @@ export function renderDashboard() {
     <div class="hero-banner">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap;">
         <div>
-          <span class="badge accent">Fase 1 selesai dipasang</span>
-          <h2 style="margin-top:12px;">Fondasi sudah berdiri</h2>
-          <p>Navigasi, tema gelap, simpan otomatis, dan backup data sudah bekerja. Sekarang kita bangun fitur demi fitur tanpa terburu-buru.</p>
+          <span class="badge accent">Fase 2 selesai dipasang</span>
+          <h2 style="margin-top:12px;">Jadwal & kebiasaan sudah aktif</h2>
+          <p>Atur waktu dari pagi sampai malam, bangun kebiasaan positif, dan biarkan sistem mencegah tabrakan jadwal. Fitur berikutnya: Akademik.</p>
         </div>
         <div style="font-size:13px; color:var(--text-muted); min-width:150px;">
           <div>Progres pembangunan</div>
           <div style="margin-top:8px; height:7px; background:var(--bg-hover); border-radius:99px; overflow:hidden;">
-            <div style="width:16%; height:100%; background:var(--accent); border-radius:99px;"></div>
+            <div style="width:33%; height:100%; background:var(--accent); border-radius:99px;"></div>
           </div>
-          <div class="small dim" style="margin-top:6px;">1 dari 6 fase</div>
+          <div class="small dim" style="margin-top:6px;">2 dari 6 fase</div>
         </div>
       </div>
     </div>
@@ -86,7 +89,7 @@ export function renderDashboard() {
         <p class="small muted" style="margin-top:-6px;">Urutan dibangun dari fondasi yang saling terhubung.</p>
         <ul class="feature-list">
           <li>${icon('check', 16)} <span><strong>Fase 1 · Fondasi</strong> — tampilan, navigasi, simpan otomatis, backup <span class="badge accent">Aktif</span></span></li>
-          <li>${icon('schedule', 16)} <span><strong>Fase 2 · Jadwal & Kebiasaan</strong> — time block pagi–malam, habits, mesin anti-bentrok <span class="badge soon">Berikutnya</span></span></li>
+          <li>${icon('check', 16)} <span><strong>Fase 2 · Jadwal & Kebiasaan</strong> — time block, habits, anti-bentrok <span class="badge accent">Aktif</span></span></li>
           <li>${icon('academic', 16)} <span><strong>Fase 3 · Akademik</strong> — mata kuliah, tugas, absensi, IPK, Pomodoro</span></li>
           <li>${icon('fitness', 16)} <span><strong>Fase 4 · Gym</strong> — program, otot, nutrisi, slot otomatis anti-tabrak</span></li>
           <li>${icon('finance', 16)} <span><strong>Fase 5 · Keuangan</strong> — dompet, utang, tabungan, anggaran, laporan</span></li>

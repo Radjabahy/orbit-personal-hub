@@ -7,7 +7,7 @@ import { getRoute } from '../core/router.js';
 
 export const NAV_ITEMS = [
   { id: 'dashboard', label: 'Beranda', icon: 'dashboard' },
-  { id: 'schedule',  label: 'Jadwal',   icon: 'schedule',  badge: 'F2' },
+  { id: 'schedule',  label: 'Jadwal',   icon: 'schedule' },
   { id: 'academic',  label: 'Akademik', icon: 'academic',  badge: 'F3' },
   { id: 'fitness',   label: 'Gym',      icon: 'fitness',   badge: 'F4' },
   { id: 'finance',   label: 'Keuangan', icon: 'finance',   badge: 'F5' },

@@ -42,7 +42,7 @@ Hasilnya ada di folder `dist/`.
 ## Peta fase
 
 - [x] **Fase 1** — Fondasi, tema gelap, 5 menu + Pengaturan, simpan otomatis, backup JSON
-- [ ] **Fase 2** — Jadwal time-blocking, kebiasaan, mesin anti-bentrok
+- [x] **Fase 2** — Jadwal time-blocking, kebiasaan + streak/heatmap, Top 3, jurnal, mesin anti-bentrok
 - [ ] **Fase 3** — Mata kuliah, tugas, absensi, IPK, Pomodoro
 - [ ] **Fase 4** — Gym, latihan, nutrisi, slot otomatis anti-tabrak
 - [ ] **Fase 5** — Keuangan lengkap (dompet, utang, tabungan, anggaran, laporan)

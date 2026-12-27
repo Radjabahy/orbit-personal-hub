@@ -345,6 +345,96 @@ textarea { resize: vertical; min-height: 76px; }
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* ---------- Fase 2: Jadwal & Kebiasaan ---------- */
+.subtabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+  overflow-x: auto;
+}
+.subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.subtab:hover { color: var(--text); }
+.subtab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.date-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; }
+.date-input { width: auto; padding: 7px 10px; }
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.field-wide { grid-column: 1 / -1; }
+
+.timeline { display: flex; flex-direction: column; }
+.timeline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 10px;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.timeline-row:last-child { border-bottom: 0; }
+.timeline-row.is-conflict { background: rgba(248, 113, 113, 0.07); border: 1px solid rgba(248, 113, 113, 0.3); margin-bottom: 6px; }
+.timeline-time { width: 48px; flex-shrink: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.timeline-bar { width: 4px; align-self: stretch; border-radius: 99px; flex-shrink: 0; min-height: 36px; }
+.timeline-body { flex: 1; min-width: 0; }
+.timeline-actions { display: flex; gap: 2px; flex-shrink: 0; }
+
+.notice {
+  padding: 12px 15px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  border: 1px solid var(--border);
+}
+.notice-warn { background: rgba(251, 191, 36, 0.09); border-color: rgba(251, 191, 36, 0.3); color: var(--warning); }
+.conflict-box {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+.badge-danger { background: rgba(248, 113, 113, 0.12); color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+
+.habit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.habit-row:last-of-type { border-bottom: 0; }
+.habit-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+.habit-row.is-done .habit-name { color: var(--text-muted); text-decoration: line-through; }
+.habit-name { flex: 1; min-width: 130px; font-size: 14px; }
+
+.heatmap-wrap { overflow-x: auto; padding-bottom: 6px; }
+.heatmap { display: grid; grid-template-columns: 110px repeat(14, 22px); gap: 5px; align-items: center; width: max-content; }
+.heatmap-day { text-align: center; }
+.heatmap-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heatmap-cell { width: 22px; height: 22px; border-radius: 5px; background: var(--bg-hover); border: 1px solid var(--border); }
+.heatmap-cell.done { background: var(--accent); border-color: var(--accent); }
+
+.template-card {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
 /* Navigasi bawah khusus HP */
 .mobile-nav { display: none; }
 
@@ -386,4 +476,8 @@ textarea { resize: vertical; min-height: 76px; }
   .topbar-date { font-size: 12px; }
   .page-title { font-size: 23px; }
   .hero-banner { padding: 20px; }
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .date-bar .small { width: 100%; margin-left: 0 !important; }
+  .timeline-row { gap: 8px; }
+  .timeline-actions { flex-direction: column; }
 }

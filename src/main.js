@@ -10,6 +10,7 @@ import { startRouter, getRoute, navigate, onRouteChange } from './core/router.js
 import { subscribe } from './core/store.js';
 import { renderShell } from './components/layout.js';
 import { renderDashboard, handleDashboardAction } from './modules/dashboard.js';
+import { renderSchedule, handleScheduleAction } from './modules/schedule.js';
 import { renderPhasePage } from './modules/phasePage.js';
 import { renderSettings, handleSettingsAction } from './modules/settings.js';
 
@@ -20,8 +21,8 @@ function renderView() {
   const route = getRoute();
   switch (route) {
     case 'dashboard': view.innerHTML = renderDashboard(); break;
+    case 'schedule':  view.innerHTML = renderSchedule(); break;
     case 'settings':  view.innerHTML = renderSettings(); break;
-    case 'schedule':
     case 'academic':
     case 'fitness':
     case 'finance':   view.innerHTML = renderPhasePage(route); break;
@@ -46,6 +47,25 @@ function showToast(message) {
   toastTimer = setTimeout(() => el.remove(), 2800);
 }
 
+// Handler bisa mengembalikan:
+//   false                       -> event bukan milik handler ini
+//   'pesan'                     -> tampilkan toast
+//   { message, rerender: true } -> toast + gambar ulang tampilan
+function applyResult(result) {
+  if (!result) return;
+  const res = typeof result === 'string' ? { message: result } : result;
+  if (res.rerender) renderView();
+  if (res.message) showToast(res.message);
+}
+
+function dispatch(event) {
+  const result =
+    handleDashboardAction(event) ||
+    handleScheduleAction(event) ||
+    handleSettingsAction(event);
+  applyResult(result);
+}
+
 // Klik navigasi (sidebar & bottom bar HP)
 document.addEventListener('click', (event) => {
   const nav = event.target.closest('[data-nav]');
@@ -53,21 +73,22 @@ document.addEventListener('click', (event) => {
     navigate(nav.dataset.nav);
     return;
   }
-  const message = handleDashboardAction(event) || handleSettingsAction(event);
-  if (message) showToast(message);
+  dispatch(event);
 });
 
-// Submit form (catatan cepat & profil)
+// Submit form
 document.addEventListener('submit', (event) => {
-  const message = handleDashboardAction(event) || handleSettingsAction(event);
-  if (message) showToast(message);
+  dispatch(event);
 });
 
-// Pilih file backup (input type=file tidak memicu submit/click biasa)
+// Perubahan input tanggal / checkbox / file
 document.addEventListener('change', (event) => {
+  if (event.target.id === 'schedule-date' || event.target.matches('[data-toggle-habit]')) {
+    dispatch(event);
+    return;
+  }
   if (event.target.id === 'import-file') {
-    const message = handleSettingsAction(event);
-    if (message) showToast(message);
+    applyResult(handleSettingsAction(event));
   }
 });
 
