@@ -63,4 +63,11 @@ git remote add origin https://github.com/USERNAME/orbit-personal-hub.git
 git branch -M main
 git push -u origin main
 ```
-Buat repo **Private** di github.com sebelum menjalankan perintah di atas.
+Buat repo **Public** di github.com sebelum menjalankan perintah di atas (agar GitHub Pages gratis bisa dipakai; aman karena yang di-upload hanya kode, bukan data pribadi).
+
+Urutan workflow setiap kali ada perubahan:
+```powershell
+git add .
+git commit -m "Deskripsi singkat perubahan"
+git push
+```
