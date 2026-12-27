@@ -1,0 +1,131 @@
+// ============================================================
+// dashboard.js — Halaman Beranda
+// ============================================================
+import { getState, update } from '../core/store.js';
+import { escapeHtml, formatDateLong, greeting, icon, todayISO, uid } from '../core/utils.js';
+
+export function renderDashboard() {
+  const state = getState();
+  const name = state.profile.name || 'Kamu';
+  const today = todayISO();
+  const notes = Object.entries(state.schedule.dailyLogs || {})
+    .filter(([date]) => date === today)
+    .sort((a, b) => b[1].createdAt.localeCompare(a[1].createdAt));
+
+  const stats = [
+    { label: 'Saldo bersih', value: 'Rp0', hint: 'Aktif di Fase 5' },
+    { label: 'Tugas hari ini', value: '0', hint: 'Aktif di Fase 3' },
+    { label: 'Blok jadwal', value: '0', hint: 'Aktif di Fase 2' },
+    { label: 'Sesi gym', value: '0', hint: 'Aktif di Fase 4' }
+  ];
+
+  return `
+    <div class="page-head">
+      <div class="eyebrow">Beranda</div>
+      <h1 class="page-title">${greeting()}, ${escapeHtml(name)}</h1>
+      <p class="page-desc">${formatDateLong()} · Satu tempat untuk mengatur hidup Anda.</p>
+    </div>
+
+    <div class="hero-banner">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap;">
+        <div>
+          <span class="badge accent">Fase 1 selesai dipasang</span>
+          <h2 style="margin-top:12px;">Fondasi sudah berdiri</h2>
+          <p>Navigasi, tema gelap, simpan otomatis, dan backup data sudah bekerja. Sekarang kita bangun fitur demi fitur tanpa terburu-buru.</p>
+        </div>
+        <div style="font-size:13px; color:var(--text-muted); min-width:150px;">
+          <div>Progres pembangunan</div>
+          <div style="margin-top:8px; height:7px; background:var(--bg-hover); border-radius:99px; overflow:hidden;">
+            <div style="width:16%; height:100%; background:var(--accent); border-radius:99px;"></div>
+          </div>
+          <div class="small dim" style="margin-top:6px;">1 dari 6 fase</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-4" style="margin-bottom:16px;">
+      ${stats.map((s) => `
+        <div class="card">
+          <div class="stat-label">${s.label}</div>
+          <div class="stat-value mono" style="margin-top:6px;">${s.value}</div>
+          <div class="small dim" style="margin-top:4px;">${s.hint}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="grid grid-2">
+      <section class="card">
+        <h2 class="card-title"><span class="dot"></span> Catatan cepat hari ini</h2>
+        <p class="small muted" style="margin-top:-6px;">Fitur ini sudah aktif untuk mencoba cara kerja simpan otomatis. Tulis apa pun yang ingin Anda ingat hari ini.</p>
+        <form id="quick-note-form" class="form-row" style="margin-top:14px;">
+          <div class="field" style="flex:1 1 240px;">
+            <label for="quick-note-input">Catatan</label>
+            <input class="input" id="quick-note-input" name="note" placeholder="Contoh: belajar Matematika jam 19.00" maxlength="300" required />
+          </div>
+          <button type="submit" class="btn btn-primary">${icon('plus', 16)} Simpan</button>
+        </form>
+        <div style="margin-top:16px;">
+          ${notes.length === 0 ? `
+            <div class="empty" style="padding:22px 10px;">
+              <p class="small">Belum ada catatan hari ini. Coba tulis satu kalimat di atas.</p>
+            </div>
+          ` : notes.map(([, note]) => `
+            <div class="note-item">
+              <div>
+                <div class="note-text">${escapeHtml(note.text)}</div>
+                <div class="note-time">${escapeHtml(note.createdAt.slice(11, 16))} WIB · tersimpan otomatis</div>
+              </div>
+              <button class="btn btn-ghost btn-sm" data-delete-note="${note.id}" title="Hapus">${icon('trash', 15)}</button>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title"><span class="dot"></span> Peta jalan Orbit</h2>
+        <p class="small muted" style="margin-top:-6px;">Urutan dibangun dari fondasi yang saling terhubung.</p>
+        <ul class="feature-list">
+          <li>${icon('check', 16)} <span><strong>Fase 1 · Fondasi</strong> — tampilan, navigasi, simpan otomatis, backup <span class="badge accent">Aktif</span></span></li>
+          <li>${icon('schedule', 16)} <span><strong>Fase 2 · Jadwal & Kebiasaan</strong> — time block pagi–malam, habits, mesin anti-bentrok <span class="badge soon">Berikutnya</span></span></li>
+          <li>${icon('academic', 16)} <span><strong>Fase 3 · Akademik</strong> — mata kuliah, tugas, absensi, IPK, Pomodoro</span></li>
+          <li>${icon('fitness', 16)} <span><strong>Fase 4 · Gym</strong> — program, otot, nutrisi, slot otomatis anti-tabrak</span></li>
+          <li>${icon('finance', 16)} <span><strong>Fase 5 · Keuangan</strong> — dompet, utang, tabungan, anggaran, laporan</span></li>
+          <li>${icon('spark', 16)} <span><strong>Fase 6 · Publikasi</strong> — uji coba & link GitHub Pages untuk iPhone</span></li>
+        </ul>
+      </section>
+    </div>
+  `;
+}
+
+// Dipanggil saat form catatan cepat disubmit
+export function handleDashboardAction(event) {
+  const form = event.target.closest('#quick-note-form');
+  if (form) {
+    event.preventDefault();
+    const input = form.querySelector('#quick-note-input');
+    const text = input.value.trim();
+    if (!text) return false;
+    update((draft) => {
+      const today = todayISO();
+      if (!draft.schedule.dailyLogs[today]) draft.schedule.dailyLogs[today] = [];
+      draft.schedule.dailyLogs[today].push({
+        id: uid(),
+        text,
+        createdAt: new Date().toISOString()
+      });
+    });
+    return 'Catatan tersimpan otomatis.';
+  }
+
+  const del = event.target.closest('[data-delete-note]');
+  if (del) {
+    const id = del.dataset.deleteNote;
+    update((draft) => {
+      const today = todayISO();
+      draft.schedule.dailyLogs[today] = (draft.schedule.dailyLogs[today] || [])
+        .filter((n) => n.id !== id);
+    });
+    return 'Catatan dihapus.';
+  }
+  return false;
+}

@@ -1,0 +1,14 @@
+# Folder yang dihasilkan saat install / build -> tidak perlu di-upload ke GitHub
+node_modules/
+dist/
+.vite/
+
+# File sistem & rahasia
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.local
+
+# Backup data pribadi (jangan pernah di-upload ke GitHub!)
+backup-*.json
