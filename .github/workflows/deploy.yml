@@ -1,0 +1,60 @@
+# ============================================================
+# deploy.yml — Otomatis build & upload ke GitHub Pages
+# ============================================================
+# Setiap kali kita git push ke branch main, GitHub akan:
+#   1. npm ci        -> install package
+#   2. npm run build -> bikin folder dist/
+#   3. upload dist/  -> publish ke link GitHub Pages
+#
+# Di GitHub: Settings -> Pages -> Source pilih "GitHub Actions"
+
+name: Deploy Orbit ke GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # bisa dijalankan manual dari tab Actions
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode dari repo
+        uses: actions/checkout@v4
+
+      - name: Pasang Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install package
+        run: npm ci
+
+      - name: Build website (hasil di folder dist/)
+        run: npm run build
+
+      - name: Siapkan hasil build untuk Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publikasi ke GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
