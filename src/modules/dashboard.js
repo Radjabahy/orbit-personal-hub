@@ -3,11 +3,15 @@
 // ============================================================
 import { getState, update } from '../core/store.js';
 import { escapeHtml, formatDateLong, greeting, icon, todayISO, uid } from '../core/utils.js';
+import { daySummary } from '../core/progress.js';
+import { setScheduleTab } from './schedule.js';
+import { navigate } from '../core/router.js';
 
 export function renderDashboard() {
   const state = getState();
   const name = state.profile.name || 'Kamu';
   const today = todayISO();
+  const todaySummary = daySummary(state, today);
   const notes = Object.entries(state.schedule.dailyLogs || {})
     .filter(([date]) => date === today)
     .sort((a, b) => b[1].createdAt.localeCompare(a[1].createdAt));
@@ -56,7 +60,22 @@ export function renderDashboard() {
       `).join('')}
     </div>
 
-    <div class="grid grid-2">
+    <div class="grid grid-2" style="margin-bottom:16px;">
+      <section class="card">
+        <h2 class="card-title"><span class="dot"></span> Progres hari ini</h2>
+        <p class="small muted" style="margin-top:-6px;">Ringkasan otomatis dari semua catatan Anda hari ini.</p>
+        <div class="progress-lines">
+          <div><span>Cakupan jadwal 24 jam</span><strong class="mono">${todaySummary.coverage}% (${(todaySummary.minutes / 60).toFixed(1)} jam)</strong></div>
+          <div><span>Kebiasaan selesai</span><strong class="mono">${todaySummary.habits.length}/${(state.schedule.habits || []).length}</strong></div>
+          <div><span>Top 3 prioritas</span><strong class="mono">${todaySummary.top3.length}/3</strong></div>
+          <div><span>Jurnal energi & mood</span><strong class="mono">${todaySummary.mood ? `${todaySummary.mood.energy}/5 · ${todaySummary.mood.mood}/5` : 'Belum diisi'}</strong></div>
+          <div><span>Catatan cepat</span><strong class="mono">${todaySummary.notes.length}</strong></div>
+        </div>
+        <button class="btn btn-sm" style="margin-top:14px;" data-open-progress>
+          ${icon('spark', 15)} Lihat Riwayat & Progres (Harian / Bulanan / Tahunan)
+        </button>
+      </section>
+
       <section class="card">
         <h2 class="card-title"><span class="dot"></span> Catatan cepat hari ini</h2>
         <p class="small muted" style="margin-top:-6px;">Fitur ini sudah aktif untuk mencoba cara kerja simpan otomatis. Tulis apa pun yang ingin Anda ingat hari ini.</p>
@@ -102,6 +121,12 @@ export function renderDashboard() {
 
 // Dipanggil saat form catatan cepat disubmit
 export function handleDashboardAction(event) {
+  if (event.target.closest('[data-open-progress]')) {
+    setScheduleTab('progress');
+    navigate('schedule');
+    return false;
+  }
+
   const form = event.target.closest('#quick-note-form');
   if (form) {
     event.preventDefault();

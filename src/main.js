@@ -21,12 +21,12 @@ function renderView() {
   const route = getRoute();
   switch (route) {
     case 'dashboard': view.innerHTML = renderDashboard(); break;
-    case 'schedule':  view.innerHTML = renderSchedule(); break;
-    case 'settings':  view.innerHTML = renderSettings(); break;
+    case 'schedule': view.innerHTML = renderSchedule(); break;
+    case 'settings': view.innerHTML = renderSettings(); break;
     case 'academic':
     case 'fitness':
-    case 'finance':   view.innerHTML = renderPhasePage(route); break;
-    default:          view.innerHTML = renderDashboard();
+    case 'finance': view.innerHTML = renderPhasePage(route); break;
+    default: view.innerHTML = renderDashboard();
   }
 }
 

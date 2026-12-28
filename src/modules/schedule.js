@@ -8,9 +8,17 @@ import {
 import {
   validateBlock, findConflicts, findFreeSlots, totalScheduledMinutes
 } from '../core/conflict.js';
+import { renderProgressTab, handleProgressAction } from './progress.js';
 
 // State tampilan halaman (tidak ikut tersimpan di data)
-let activeTab = 'timeline';   // 'timeline' | 'habits' | 'focus'
+let activeTab = 'timeline';   // 'timeline' | 'habits' | 'focus' | 'progress'
+
+export function setScheduleTab(tab) {
+  if (['timeline', 'habits', 'focus', 'progress'].includes(tab)) {
+    activeTab = tab;
+    pendingBlock = null;
+  }
+}
 let selectedDate = todayISO();
 let pendingBlock = null;      // blok yang menunggu keputusan karena bentrok
 let formDraft = null;         // isi form agar tidak hilang saat tampilan di-refresh
@@ -68,7 +76,8 @@ function renderTabs() {
   const tabs = [
     { id: 'timeline', label: 'Timeline Harian', icon: 'schedule' },
     { id: 'habits', label: 'Kebiasaan', icon: 'check' },
-    { id: 'focus', label: 'Fokus & Rutinitas', icon: 'spark' }
+    { id: 'focus', label: 'Fokus & Rutinitas', icon: 'spark' },
+    { id: 'progress', label: 'Riwayat & Progres', icon: 'spark' }
   ];
   return `
     <div class="subtabs" role="tablist">
@@ -185,7 +194,11 @@ function renderTimeline(state) {
     <div class="grid grid-4" style="margin-top:16px;">
       <div class="card"><div class="stat-label">Blok hari ini</div><div class="stat-value mono">${dayBlocks.length}</div></div>
       <div class="card"><div class="stat-label">Total terjadwal</div><div class="stat-value mono">${(totalMin / 60).toFixed(1)} jam</div></div>
-      <div class="card"><div class="stat-label">Sisa waktu (05–23)</div><div class="stat-value mono">${(Math.max(0, 1080 - totalMin) / 60).toFixed(1)} jam</div></div>
+      <div class="card">
+        <div class="stat-label">Cakupan 24 jam</div>
+        <div class="stat-value mono">${Math.round((totalMin / 1440) * 100)}%</div>
+        <div class="coverage-track"><div class="coverage-fill" style="width:${Math.min(100, Math.round((totalMin / 1440) * 100))}%;"></div></div>
+      </div>
       <div class="card"><div class="stat-label">Bentrok</div><div class="stat-value mono" style="color:${conflicts.size ? 'var(--danger)' : 'var(--accent)'}">${conflicts.size}</div></div>
     </div>
 
@@ -198,7 +211,10 @@ function renderTimeline(state) {
     ${renderBlockForm(state.schedule.blocks)}
 
     <section class="card" style="margin-top:16px;">
-      <h2 class="card-title"><span class="dot"></span> Timeline ${formatDateLong(selectedDate)}</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <h2 class="card-title" style="margin:0;"><span class="dot"></span> Timeline ${formatDateLong(selectedDate)}</h2>
+        ${dayBlocks.length ? `<button class="btn btn-sm" data-save-as-template>${icon('download', 14)} Simpan hari ini sebagai rutinitas</button>` : ''}
+      </div>
       ${dayBlocks.length === 0 ? `
         <div class="empty">
           <div class="empty-icon">${icon('schedule', 22)}</div>
@@ -311,15 +327,17 @@ function renderHabits(state) {
 }
 
 function renderFocus(state) {
-  const today = selectedDate;
-  const top3 = state.schedule.top3?.[today] || ['', '', ''];
-  const mood = state.schedule.moodLogs?.[today] || { energy: 3, mood: 3, note: '' };
+  const date = selectedDate;
+  const top3Saved = (state.schedule.top3?.[date] || []).filter((t) => String(t || '').trim());
+  const top3 = state.schedule.top3?.[date] || ['', '', ''];
+  const moodSaved = state.schedule.moodLogs?.[date] || null;
+  const mood = moodSaved || { energy: 3, mood: 3, note: '' };
 
   return `
     ${renderDateBar()}
     <div class="grid grid-2" style="margin-top:16px;">
       <section class="card">
-        <h2 class="card-title"><span class="dot"></span> Top 3 prioritas ${today === todayISO() ? 'hari ini' : today}</h2>
+        <h2 class="card-title"><span class="dot"></span> Top 3 prioritas ${date === todayISO() ? 'hari ini' : date}</h2>
         <p class="small muted" style="margin-top:-6px;">Tentukan 3 hal paling penting saja agar fokus tidak terpecah.</p>
         <form id="top3-form" style="display:grid; gap:10px; margin-top:14px;">
           ${[0, 1, 2].map((i) => `
@@ -330,6 +348,18 @@ function renderFocus(state) {
           `).join('')}
           <div><button type="submit" class="btn btn-primary">${icon('check', 16)} Simpan Top 3</button></div>
         </form>
+
+        <div class="saved-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="small" style="font-weight:700; color:var(--accent);">✓ Tersimpan untuk ${date}</span>
+            ${top3Saved.length ? `<button class="btn btn-ghost btn-sm" data-delete-top3>Hapus</button>` : ''}
+          </div>
+          ${top3Saved.length ? `
+            <ol class="small muted" style="margin:8px 0 0; padding-left:18px;">
+              ${top3Saved.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}
+            </ol>
+          ` : '<p class="small dim" style="margin:8px 0 0;">Belum ada Top 3 yang disimpan di tanggal ini.</p>'}
+        </div>
 
         <div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--border);">
           <h3 class="card-title" style="margin-bottom:12px;">Energi, Mood & Jurnal</h3>
@@ -349,25 +379,42 @@ function renderFocus(state) {
               </div>
             </div>
             <div class="field">
-              <label for="mood-note">Catatan singkat</label>
+              <label for="mood-note">Catatan jurnal</label>
               <textarea class="input" id="mood-note" name="note" placeholder="Apa yang berjalan baik hari ini? Apa yang bisa diperbaiki?" maxlength="500">${escapeHtml(mood.note || '')}</textarea>
             </div>
             <div><button type="submit" class="btn btn-primary">${icon('check', 16)} Simpan jurnal</button></div>
           </form>
+
+          <div class="saved-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span class="small" style="font-weight:700; color:var(--accent);">✓ Jurnal tersimpan untuk ${date}</span>
+              ${moodSaved ? `<button class="btn btn-ghost btn-sm" data-delete-mood>Hapus</button>` : ''}
+            </div>
+            ${moodSaved ? `
+              <div class="small muted" style="margin-top:8px;">Energi <strong>${moodSaved.energy}/5</strong> · Mood <strong>${moodSaved.mood}/5</strong></div>
+              ${moodSaved.note ? `<div class="small" style="margin-top:6px; color:var(--text); white-space:pre-wrap;">${escapeHtml(moodSaved.note)}</div>` : '<div class="small dim" style="margin-top:4px;">Tanpa catatan teks</div>'}
+            ` : '<p class="small dim" style="margin:8px 0 0;">Belum ada jurnal yang disimpan di tanggal ini.</p>'}
+          </div>
         </div>
       </section>
 
       <section class="card">
-        <h2 class="card-title"><span class="dot"></span> Rutinitas siap pakai</h2>
-        <p class="small muted" style="margin-top:-6px;">Sekali klik untuk mengisi jadwal di tanggal yang sedang dipilih. Blok yang bentrok otomatis dilewati.</p>
+        <h2 class="card-title"><span class="dot"></span> Rutinitas siap pakai (24 jam)</h2>
+        <p class="small muted" style="margin-top:-6px;">Sekali klik untuk mengisi jadwal di tanggal yang dipilih. Blok yang bentrok otomatis dilewati. Anda juga bisa menyimpan jadwal hari ini sebagai rutinitas baru dari tab Timeline.</p>
         <div style="display:grid; gap:14px; margin-top:14px;">
           ${state.schedule.templates.map((tpl) => `
-            <div class="template-card">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div class="template-card ${tpl.period === 'seharian' ? 'template-full' : ''}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
                 <strong>${escapeHtml(tpl.name)}</strong>
-                <span class="badge accent">${tpl.period === 'pagi' ? 'Pagi' : 'Malam'}</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span class="badge ${tpl.period === 'seharian' ? 'accent' : ''}">
+                    ${tpl.period === 'seharian' ? '24 Jam Penuh' : tpl.period === 'pagi' ? 'Pagi' : 'Malam'}
+                  </span>
+                  <span class="badge">${tpl.items.length} blok</span>
+                  ${!tpl.builtIn ? `<button class="btn btn-ghost btn-sm" data-delete-template="${tpl.id}" title="Hapus rutinitas">${icon('trash', 14)}</button>` : ''}
+                </div>
               </div>
-              <ul class="small muted" style="margin:10px 0; padding-left:18px;">
+              <ul class="small muted template-items" style="margin:10px 0; padding-left:18px;">
                 ${tpl.items.map((it) => `<li>${it.start}–${it.end} · ${escapeHtml(it.title)}</li>`).join('')}
               </ul>
               <button class="btn btn-sm btn-primary" data-apply-template="${tpl.id}">
@@ -393,12 +440,18 @@ export function renderSchedule() {
     ${activeTab === 'timeline' ? renderTimeline(state) : ''}
     ${activeTab === 'habits' ? renderHabits(state) : ''}
     ${activeTab === 'focus' ? renderFocus(state) : ''}
+    ${activeTab === 'progress' ? renderProgressTab() : ''}
   `;
 }
 
 // Semua interaksi halaman Jadwal ditangani di sini.
 // Mengembalikan false kalau event bukan milik halaman ini.
 export function handleScheduleAction(event) {
+  if (activeTab === 'progress') {
+    const progressResult = handleProgressAction(event);
+    if (progressResult) return progressResult;
+  }
+
   const state = getState();
 
   // Ganti sub-tab
@@ -534,6 +587,45 @@ export function handleScheduleAction(event) {
     return {
       message: `${added} blok ditambahkan${skipped ? `, ${skipped} dilewati karena bentrok` : ''}.`
     };
+  }
+
+  // Hapus Top 3 / jurnal tanggal yang dipilih
+  if (event.target.closest('[data-delete-top3]')) {
+    update((draft) => { delete draft.schedule.top3[selectedDate]; });
+    return { message: 'Top 3 tanggal ini dihapus.' };
+  }
+  if (event.target.closest('[data-delete-mood]')) {
+    update((draft) => { delete draft.schedule.moodLogs[selectedDate]; });
+    return { message: 'Jurnal tanggal ini dihapus.' };
+  }
+
+  // Hapus rutinitas buatan sendiri
+  const delTpl = event.target.closest('[data-delete-template]');
+  if (delTpl) {
+    update((draft) => {
+      draft.schedule.templates = draft.schedule.templates.filter((t) => t.id !== delTpl.dataset.deleteTemplate);
+    });
+    return { message: 'Rutinitas dihapus.' };
+  }
+
+  // Simpan jadwal hari ini sebagai rutinitas baru
+  if (event.target.closest('[data-save-as-template]')) {
+    const dayBlocks = state.schedule.blocks
+      .filter((b) => b.date === selectedDate)
+      .sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    if (!dayBlocks.length) return { message: 'Belum ada blok untuk disimpan.' };
+    const name = prompt('Nama rutinitas baru:', `Jadwal ${selectedDate}`);
+    if (!name || !name.trim()) return false;
+    update((draft) => {
+      draft.schedule.templates.push({
+        id: uid(),
+        name: name.trim(),
+        period: dayBlocks.length >= 12 ? 'seharian' : 'kustom',
+        builtIn: false,
+        items: dayBlocks.map(({ title, start, end, category }) => ({ title, start, end, category: category || 'lainnya' }))
+      });
+    });
+    return { message: `Rutinitas "${name.trim()}" tersimpan & siap dipakai ulang.` };
   }
 
   // Form submit

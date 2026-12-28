@@ -47,7 +47,8 @@ function createDefaultData() {
       templates: [],      // Fase 2: rutinitas pagi/malam siap pakai
       top3: {},           // Fase 2: { tanggal: [prioritas1, prioritas2, prioritas3] }
       moodLogs: {},       // Fase 2: { tanggal: { energy, mood, note } }
-      seeded: false       // penanda agar contoh awal hanya ditambahkan sekali
+      seeded: false,      // penanda contoh awal (v1)
+      seedVersion: 1      // penanda pembaruan contoh (v2: rutinitas 24 jam)
     },
     fitness: {
       profile: {},        // Fase 4: berat, tinggi, target, makro
@@ -117,6 +118,46 @@ function seedStarterContent(data) {
   return data;
 }
 
+// Rutinitas 24 jam penuh (00:00–24:00 tanpa celah) untuk pengguna yang sudah punya data.
+// Ditambahkan sekali saja, tanpa menyentuh jadwal/kebiasaan milik pengguna.
+const FULL_DAY_TEMPLATE = {
+  id: 'tpl-24jam',
+  name: 'Rutinitas Seharian (24 Jam)',
+  period: 'seharian',
+  builtIn: true,
+  items: [
+    { title: 'Tidur malam', start: '00:00', end: '06:00', category: 'tidur' },
+    { title: 'Bangun & bereskan tempat tidur', start: '06:00', end: '06:20', category: 'kegiatan' },
+    { title: 'Sarapan & minum air', start: '06:20', end: '07:00', category: 'makan' },
+    { title: 'Persiapan & berangkat', start: '07:00', end: '07:30', category: 'kegiatan' },
+    { title: 'Perjalanan / transisi', start: '07:30', end: '08:00', category: 'kegiatan' },
+    { title: 'Kuliah / Fokus blok 1', start: '08:00', end: '10:00', category: 'kuliah' },
+    { title: 'Istirahat singkat', start: '10:00', end: '10:15', category: 'santai' },
+    { title: 'Kuliah / Fokus blok 2', start: '10:15', end: '12:00', category: 'kuliah' },
+    { title: 'Makan siang & istirahat', start: '12:00', end: '13:00', category: 'makan' },
+    { title: 'Kuliah / Tugas / Proyek', start: '13:00', end: '15:00', category: 'kuliah' },
+    { title: 'Olahraga / Gym', start: '15:00', end: '15:45', category: 'gym' },
+    { title: 'Mandi & pemulihan', start: '15:45', end: '16:15', category: 'kegiatan' },
+    { title: 'Belajar & tugas kuliah', start: '16:15', end: '17:45', category: 'belajar' },
+    { title: 'Makan malam & santai', start: '17:45', end: '18:45', category: 'makan' },
+    { title: 'Fokus malam / proyek pribadi', start: '18:45', end: '20:15', category: 'belajar' },
+    { title: 'Kegiatan positif (baca / skill)', start: '20:15', end: '21:15', category: 'kegiatan' },
+    { title: 'Waktu santai & persiapan', start: '21:15', end: '22:00', category: 'santai' },
+    { title: 'Jurnal & refleksi malam', start: '22:00', end: '22:30', category: 'kegiatan' },
+    { title: 'Persiapan tidur', start: '22:30', end: '23:00', category: 'tidur' },
+    { title: 'Tidur', start: '23:00', end: '24:00', category: 'tidur' }
+  ]
+};
+
+function ensureSeedV2(data) {
+  if (data.schedule.seedVersion >= 2) return data;
+  data.schedule.seedVersion = 2;
+  if (!data.schedule.templates.some((t) => t.id === FULL_DAY_TEMPLATE.id)) {
+    data.schedule.templates.unshift(structuredClone(FULL_DAY_TEMPLATE));
+  }
+  return data;
+}
+
 let state = load();
 const listeners = new Set();
 
@@ -124,11 +165,11 @@ function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const data = raw ? mergeWithDefaults(JSON.parse(raw)) : createDefaultData();
-    return seedStarterContent(data);
+    return ensureSeedV2(seedStarterContent(data));
   } catch (error) {
     // Kalau file rusak, jangan sampai aplikasi mati: pakai data awal saja.
     console.warn('Data tersimpan tidak bisa dibaca, memakai data awal.', error);
-    return seedStarterContent(createDefaultData());
+    return ensureSeedV2(seedStarterContent(createDefaultData()));
   }
 }
 
@@ -188,5 +229,5 @@ export function importData(text) {
 
 // Hapus semua data (dengan konfirmasi di halaman Pengaturan)
 export function resetData() {
-  update(() => seedStarterContent(createDefaultData()));
+  update(() => ensureSeedV2(seedStarterContent(createDefaultData())));
 }
