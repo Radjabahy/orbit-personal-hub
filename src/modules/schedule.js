@@ -1,12 +1,12 @@
 // ============================================================
 // schedule.js — Fase 2: Jadwal, Kebiasaan, Fokus & Rutinitas
 // ============================================================
-import { getState, update } from '../core/store.js';
+import { getState, update, FULL_DAY_TEMPLATE } from '../core/store.js';
 import {
   escapeHtml, icon, todayISO, uid, toMinutes, formatDateLong
 } from '../core/utils.js';
 import {
-  validateBlock, findConflicts, findFreeSlots, totalScheduledMinutes
+  validateBlock, findConflicts, findFreeSlots, totalScheduledMinutes, minutesToTime
 } from '../core/conflict.js';
 import { renderProgressTab, handleProgressAction } from './progress.js';
 
@@ -22,6 +22,7 @@ export function setScheduleTab(tab) {
 let selectedDate = todayISO();
 let pendingBlock = null;      // blok yang menunggu keputusan karena bentrok
 let formDraft = null;         // isi form agar tidak hilang saat tampilan di-refresh
+let editingTemplate = null;   // draf editor rutinitas (null = tidak sedang mengedit)
 
 const CATEGORIES = {
   tidur:    { label: 'Tidur',     color: '#818cf8' },
@@ -326,6 +327,69 @@ function renderHabits(state) {
   `;
 }
 
+function renderTemplateEditor() {
+  const d = editingTemplate;
+  const catOptions = Object.entries(CATEGORIES)
+    .map(([key, meta]) => `<option value="${key}">${meta.label}</option>`).join('');
+
+  return `
+    <section class="card">
+      <h2 class="card-title"><span class="dot"></span> ${d.id ? 'Sesuaikan rutinitas' : 'Buat rutinitas baru'}</h2>
+      <p class="small muted" style="margin-top:-6px;">Atur jam, judul, dan kategori tiap kegiatan. Rutinitas bisa dipakai ulang kapan saja.</p>
+      <form id="template-form" style="margin-top:14px; display:grid; gap:12px;">
+        <div class="field">
+          <label for="tpl-name">Nama rutinitas</label>
+          <input class="input" id="tpl-name" name="name" value="${escapeHtml(d.name)}" maxlength="60" required />
+        </div>
+        <div class="tpl-editor-list">
+          ${d.items.map((it, i) => {
+            const isLast = i === d.items.length - 1;
+            const endVal = isLast && d.endOfDay ? '23:30' : it.end;
+            return `
+              <div class="tpl-editor-row">
+                <input class="input" type="time" data-tpl-start="${i}" value="${escapeHtml(it.start)}" required />
+                <input class="input" type="time" data-tpl-end="${i}" value="${escapeHtml(endVal)}" ${isLast && d.endOfDay ? 'disabled' : ''} required />
+                <input class="input" data-tpl-title="${i}" value="${escapeHtml(it.title)}" placeholder="Nama kegiatan" maxlength="80" required />
+                <select class="input" data-tpl-category="${i}">${catOptions.replace(`value="${it.category}"`, `value="${it.category}" selected`)}</select>
+                <button type="button" class="btn btn-ghost btn-sm" data-tpl-remove="${i}" title="Hapus item">${icon('trash', 15)}</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-sm" data-tpl-add>${icon('plus', 14)} Tambah kegiatan</button>
+          <button type="button" class="btn btn-sm ${d.endOfDay ? 'btn-primary' : ''}" data-toggle-end-of-day>
+            ${icon('check', 14)} Akhiri tepat 24:00
+          </button>
+          ${d.id === 'tpl-24jam' ? '<button type="button" class="btn btn-sm btn-ghost" data-reset-full-day>Kembalikan ke default</button>' : ''}
+          <span style="flex:1;"></span>
+          <button type="button" class="btn btn-sm btn-ghost" data-tpl-cancel>Batal</button>
+          <button type="submit" class="btn btn-sm btn-primary">${icon('check', 14)} Simpan rutinitas</button>
+        </div>
+        <p class="small dim" style="margin:0;">Tombol "Akhiri tepat 24:00" menjaga kegiatan terakhir berakhir tepat tengah malam.</p>
+      </form>
+    </section>
+  `;
+}
+
+// Baca isi form editor rutinitas, termasuk penanda akhir 24:00.
+function readTemplateForm(form) {
+  const endOfDay = !!form.querySelector('[data-toggle-end-of-day]')?.classList.contains('btn-primary');
+  const name = String(form.querySelector('#tpl-name')?.value || '').trim();
+  const items = editingTemplate.items.map((_, i) => {
+    const isLast = i === editingTemplate.items.length - 1;
+    return {
+      start: String(form.querySelector(`[data-tpl-start="${i}"]`)?.value || ''),
+      end: isLast && endOfDay
+        ? '24:00'
+        : String(form.querySelector(`[data-tpl-end="${i}"]`)?.value || ''),
+      title: String(form.querySelector(`[data-tpl-title="${i}"]`)?.value || '').trim(),
+      category: String(form.querySelector(`[data-tpl-category="${i}"]`)?.value || 'lainnya')
+    };
+  });
+  return { name, items, endOfDay };
+}
+
 function renderFocus(state) {
   const date = selectedDate;
   const top3Saved = (state.schedule.top3?.[date] || []).filter((t) => String(t || '').trim());
@@ -398,32 +462,37 @@ function renderFocus(state) {
         </div>
       </section>
 
-      <section class="card">
-        <h2 class="card-title"><span class="dot"></span> Rutinitas siap pakai (24 jam)</h2>
-        <p class="small muted" style="margin-top:-6px;">Sekali klik untuk mengisi jadwal di tanggal yang dipilih. Blok yang bentrok otomatis dilewati. Anda juga bisa menyimpan jadwal hari ini sebagai rutinitas baru dari tab Timeline.</p>
-        <div style="display:grid; gap:14px; margin-top:14px;">
-          ${state.schedule.templates.map((tpl) => `
-            <div class="template-card ${tpl.period === 'seharian' ? 'template-full' : ''}">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                <strong>${escapeHtml(tpl.name)}</strong>
-                <div style="display:flex; gap:6px; align-items:center;">
-                  <span class="badge ${tpl.period === 'seharian' ? 'accent' : ''}">
-                    ${tpl.period === 'seharian' ? '24 Jam Penuh' : tpl.period === 'pagi' ? 'Pagi' : 'Malam'}
-                  </span>
-                  <span class="badge">${tpl.items.length} blok</span>
-                  ${!tpl.builtIn ? `<button class="btn btn-ghost btn-sm" data-delete-template="${tpl.id}" title="Hapus rutinitas">${icon('trash', 14)}</button>` : ''}
+      ${editingTemplate ? renderTemplateEditor() : `
+        <section class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h2 class="card-title" style="margin:0;"><span class="dot"></span> Rutinitas harian</h2>
+            <button class="btn btn-sm" data-new-template>${icon('plus', 14)} Buat rutinitas</button>
+          </div>
+          <p class="small muted" style="margin-top:8px;">Satu pola harian untuk mengatur 24 jam Anda. Sesuaikan dengan jam kuliah & aktivitas nyata, lalu terapkan ke tanggal mana pun. Blok yang bentrok otomatis dilewati.</p>
+          <div style="display:grid; gap:14px; margin-top:14px;">
+            ${state.schedule.templates.map((tpl) => `
+              <div class="template-card ${tpl.period === 'seharian' ? 'template-full' : ''}">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <strong>${escapeHtml(tpl.name)}</strong>
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <span class="badge ${tpl.period === 'seharian' ? 'accent' : ''}">${tpl.period === 'seharian' ? '24 Jam Penuh' : 'Kustom'}</span>
+                    <span class="badge">${tpl.items.length} kegiatan</span>
+                  </div>
+                </div>
+                <ul class="small muted template-items" style="margin:10px 0; padding-left:18px;">
+                  ${tpl.items.map((it) => `<li>${it.start}–${it.end} · ${escapeHtml(it.title)}</li>`).join('')}
+                </ul>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn btn-sm btn-primary" data-apply-template="${tpl.id}">${icon('plus', 14)} Terapkan ke ${selectedDate}</button>
+                  <button class="btn btn-sm" data-edit-template="${tpl.id}">Sesuaikan</button>
+                  ${!tpl.builtIn ? `<button class="btn btn-sm btn-danger" data-delete-template="${tpl.id}">${icon('trash', 14)} Hapus</button>` : ''}
                 </div>
               </div>
-              <ul class="small muted template-items" style="margin:10px 0; padding-left:18px;">
-                ${tpl.items.map((it) => `<li>${it.start}–${it.end} · ${escapeHtml(it.title)}</li>`).join('')}
-              </ul>
-              <button class="btn btn-sm btn-primary" data-apply-template="${tpl.id}">
-                ${icon('plus', 14)} Terapkan ke ${selectedDate}
-              </button>
-            </div>
-          `).join('')}
-        </div>
-      </section>
+            `).join('')}
+          </div>
+          <p class="small dim" style="margin-top:12px;">Tips: dari tab <strong>Timeline Harian</strong>, Anda juga bisa menyimpan jadwal hari ini sebagai rutinitas baru.</p>
+        </section>
+      `}
     </div>
   `;
 }
@@ -432,7 +501,7 @@ export function renderSchedule() {
   const state = getState();
   return `
     <div class="page-head">
-      <div class="eyebrow">Fase 2 · Aktif</div>
+      <div class="eyebrow">Jadwal</div>
       <h1 class="page-title">Jadwal & Kegiatan Positif</h1>
       <p class="page-desc">Atur waktu dari pagi sampai malam, bangun kebiasaan baik, dan cegah tabrakan jadwal sejak awal.</p>
     </div>
@@ -459,6 +528,7 @@ export function handleScheduleAction(event) {
   if (tab) {
     activeTab = tab.dataset.tab;
     pendingBlock = null;
+    editingTemplate = null;
     return { rerender: true };
   }
 
@@ -628,6 +698,71 @@ export function handleScheduleAction(event) {
     return { message: `Rutinitas "${name.trim()}" tersimpan & siap dipakai ulang.` };
   }
 
+  // --- Editor rutinitas ---
+  if (event.target.closest('[data-edit-template]')) {
+    const tpl = state.schedule.templates.find((t) => t.id === event.target.closest('[data-edit-template]').dataset.editTemplate);
+    if (tpl) {
+      const clone = structuredClone(tpl);
+      clone.endOfDay = clone.items.at(-1)?.end === '24:00';
+      editingTemplate = clone;
+      activeTab = 'focus';
+      return { rerender: true };
+    }
+  }
+  if (event.target.closest('[data-new-template]')) {
+    editingTemplate = {
+      id: null,
+      name: 'Rutinitas Baru',
+      period: 'kustom',
+      endOfDay: false,
+      items: [{ title: '', start: '06:00', end: '07:00', category: 'kegiatan' }]
+    };
+    return { rerender: true };
+  }
+  if (event.target.closest('[data-tpl-cancel]')) {
+    editingTemplate = null;
+    return { rerender: true };
+  }
+  if (event.target.closest('[data-reset-full-day]')) {
+    editingTemplate = { ...structuredClone(FULL_DAY_TEMPLATE), endOfDay: true };
+    return { rerender: true, message: 'Draf dikembalikan ke pola 24 jam default. Tekan Simpan untuk menerapkan.' };
+  }
+  if (event.target.closest('[data-toggle-end-of-day]')) {
+    const form = event.target.closest('#template-form');
+    if (form && editingTemplate) {
+      const read = readTemplateForm(form);
+      editingTemplate.name = read.name;
+      editingTemplate.items = read.items;
+    }
+    editingTemplate.endOfDay = !editingTemplate.endOfDay;
+    return { rerender: true };
+  }
+  if (event.target.closest('[data-tpl-add]') || event.target.closest('[data-tpl-remove]')) {
+    const form = event.target.closest('#template-form');
+    if (form && editingTemplate) {
+      const read = readTemplateForm(form);
+      editingTemplate.name = read.name;
+      editingTemplate.items = read.items;
+      editingTemplate.endOfDay = read.endOfDay;
+    }
+    const remove = event.target.closest('[data-tpl-remove]');
+    if (remove) editingTemplate.items.splice(Number(remove.dataset.tplRemove), 1);
+    else {
+      // Kalau kegiatan terakhir sampai 24:00, beri ruang sebelum menambah baris baru.
+      if (editingTemplate.endOfDay) {
+        editingTemplate.endOfDay = false;
+        editingTemplate.items.at(-1).end = '23:30';
+      }
+      const last = editingTemplate.items.at(-1);
+      const nextStart = last?.end || '06:00';
+      const nextEnd = minutesToTime(Math.min(1439, toMinutes(nextStart) + 60));
+      editingTemplate.items.push({
+        title: '', start: nextStart, end: nextEnd > nextStart ? nextEnd : '23:59', category: 'kegiatan'
+      });
+    }
+    return { rerender: true };
+  }
+
   // Form submit
   const form = event.target;
 
@@ -699,6 +834,32 @@ export function handleScheduleAction(event) {
       };
     });
     return { message: 'Jurnal harian tersimpan.' };
+  }
+
+  if (form.id === 'template-form' && editingTemplate) {
+    event.preventDefault();
+    const { name, items } = readTemplateForm(form);
+    if (!name) return { message: 'Nama rutinitas wajib diisi.' };
+    if (!items.length) return { message: 'Tambahkan minimal satu kegiatan.' };
+    for (const item of items) {
+      const err = validateBlock({ ...item, date: selectedDate });
+      if (err) return { message: `Item "${item.title || 'tanpa judul'}": ${err}` };
+    }
+    const id = editingTemplate.id || uid();
+    update((draft) => {
+      const tpl = {
+        id,
+        name,
+        period: items.length >= 12 ? 'seharian' : 'kustom',
+        builtIn: id === 'tpl-24jam',
+        items
+      };
+      const idx = draft.schedule.templates.findIndex((t) => t.id === id);
+      if (idx >= 0) draft.schedule.templates[idx] = tpl;
+      else draft.schedule.templates.push(tpl);
+    });
+    editingTemplate = null;
+    return { message: 'Rutinitas tersimpan.' };
   }
 
   return false;

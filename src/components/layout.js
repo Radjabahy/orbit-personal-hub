@@ -8,9 +8,9 @@ import { getRoute } from '../core/router.js';
 export const NAV_ITEMS = [
   { id: 'dashboard', label: 'Beranda', icon: 'dashboard' },
   { id: 'schedule',  label: 'Jadwal',   icon: 'schedule' },
-  { id: 'academic',  label: 'Akademik', icon: 'academic',  badge: 'F3' },
-  { id: 'fitness',   label: 'Gym',      icon: 'fitness',   badge: 'F4' },
-  { id: 'finance',   label: 'Keuangan', icon: 'finance',   badge: 'F5' },
+  { id: 'academic',  label: 'Akademik', icon: 'academic' },
+  { id: 'fitness',   label: 'Gym',      icon: 'fitness' },
+  { id: 'finance',   label: 'Keuangan', icon: 'finance' },
   { id: 'settings',  label: 'Pengaturan', icon: 'settings' }
 ];
 
@@ -54,8 +54,8 @@ export function renderShell() {
         </div>
         <nav class="nav-list">${sidebarLinks}</nav>
         <div class="sidebar-footer">
-          <strong>Fase 1 · Fondasi</strong><br />
-          Data tersimpan otomatis di browser
+          <strong>Orbit Personal Hub</strong><br />
+          Data tersimpan otomatis di perangkat ini
         </div>
       </aside>
 
@@ -63,7 +63,7 @@ export function renderShell() {
         <header class="topbar">
           <div class="topbar-date">${formatDateLong()}</div>
           <div class="topbar-right">
-            <span class="badge accent">● Tersimpan</span>
+            <span class="badge accent">Tersimpan otomatis</span>
             <button class="avatar" data-nav="settings" title="Pengaturan">${initials(profile.name)}</button>
           </div>
         </header>

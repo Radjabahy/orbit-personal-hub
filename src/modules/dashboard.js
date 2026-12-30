@@ -12,47 +12,52 @@ export function renderDashboard() {
   const name = state.profile.name || 'Kamu';
   const today = todayISO();
   const todaySummary = daySummary(state, today);
-  const notes = Object.entries(state.schedule.dailyLogs || {})
-    .filter(([date]) => date === today)
-    .sort((a, b) => b[1].createdAt.localeCompare(a[1].createdAt));
+  const notes = [...(state.schedule.dailyLogs?.[today] || [])]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  const todayBlocks = (state.schedule.blocks || []).filter((b) => b.date === today);
-  const habitsDone = (state.schedule.habits || []).filter((h) => state.schedule.habitLogs?.[today]?.[h.id]).length;
+  const habits = state.schedule.habits || [];
+  const habitsDone = todaySummary.habits.length;
+  const top3 = todaySummary.top3;
 
   const stats = [
-    { label: 'Blok jadwal hari ini', value: String(todayBlocks.length), hint: 'Fase 2 · aktif' },
-    { label: 'Kebiasaan selesai', value: `${habitsDone}/${(state.schedule.habits || []).length}`, hint: 'Fase 2 · aktif' },
-    { label: 'Tugas hari ini', value: '0', hint: 'Aktif di Fase 3' },
-    { label: 'Saldo bersih', value: 'Rp0', hint: 'Aktif di Fase 5' }
+    { label: 'Blok terjadwal', value: String(todaySummary.blocks.length), hint: 'Kegiatan hari ini' },
+    { label: 'Cakupan 24 jam', value: `${todaySummary.coverage}%`, hint: `${(todaySummary.minutes / 60).toFixed(1)} jam terisi` },
+    { label: 'Kebiasaan selesai', value: `${habitsDone}/${habits.length}`, hint: 'Checklist harian' },
+    { label: 'Prioritas tercatat', value: `${top3.length}/3`, hint: 'Top 3 hari ini' }
   ];
 
   return `
     <div class="page-head">
       <div class="eyebrow">Beranda</div>
       <h1 class="page-title">${greeting()}, ${escapeHtml(name)}</h1>
-      <p class="page-desc">${formatDateLong()} · Satu tempat untuk mengatur hidup Anda.</p>
+      <p class="page-desc">${formatDateLong()} · Ringkasan jadwal, kebiasaan, dan catatan Anda hari ini.</p>
     </div>
 
-    <div class="hero-banner">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap;">
-        <div>
-          <span class="badge accent">Fase 2 selesai dipasang</span>
-          <h2 style="margin-top:12px;">Jadwal & kebiasaan sudah aktif</h2>
-          <p>Atur waktu dari pagi sampai malam, bangun kebiasaan positif, dan biarkan sistem mencegah tabrakan jadwal. Fitur berikutnya: Akademik.</p>
+    <div class="hero-banner hero-dashboard">
+      <div>
+        <span class="badge accent">Ringkasan hari ini</span>
+        <h2 style="margin-top:12px;">${todaySummary.hasData ? 'Hari Anda sudah tertata' : 'Mulai atur hari Anda'}</h2>
+        <p>${todaySummary.hasData
+          ? `${todaySummary.blocks.length} blok kegiatan · ${habitsDone} dari ${habits.length} kebiasaan selesai · ${notes.length} catatan.`
+          : 'Buka Jadwal untuk mengisi waktu dari pagi sampai malam, atau terapkan rutinitas harian dalam sekali klik.'}</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;">
+          <button class="btn btn-primary btn-sm" data-nav="schedule">${icon('schedule', 15)} Buka Jadwal</button>
+          <button class="btn btn-sm" data-open-progress>${icon('spark', 15)} Riwayat & Progres</button>
         </div>
-        <div style="font-size:13px; color:var(--text-muted); min-width:150px;">
-          <div>Progres pembangunan</div>
-          <div style="margin-top:8px; height:7px; background:var(--bg-hover); border-radius:99px; overflow:hidden;">
-            <div style="width:33%; height:100%; background:var(--accent); border-radius:99px;"></div>
-          </div>
-          <div class="small dim" style="margin-top:6px;">2 dari 6 fase</div>
+      </div>
+      <div class="hero-metric">
+        <div class="small muted">Cakupan waktu 24 jam</div>
+        <div class="hero-metric-value mono">${todaySummary.coverage}%</div>
+        <div class="coverage-track" style="margin-top:10px;">
+          <div class="coverage-fill" style="width:${todaySummary.coverage}%;"></div>
         </div>
+        <div class="small dim" style="margin-top:8px;">${(todaySummary.minutes / 60).toFixed(1)} jam dari 24 jam</div>
       </div>
     </div>
 
     <div class="grid grid-4" style="margin-bottom:16px;">
       ${stats.map((s) => `
-        <div class="card">
+        <div class="card stat-card">
           <div class="stat-label">${s.label}</div>
           <div class="stat-value mono" style="margin-top:6px;">${s.value}</div>
           <div class="small dim" style="margin-top:4px;">${s.hint}</div>
@@ -62,23 +67,44 @@ export function renderDashboard() {
 
     <div class="grid grid-2" style="margin-bottom:16px;">
       <section class="card">
-        <h2 class="card-title"><span class="dot"></span> Progres hari ini</h2>
-        <p class="small muted" style="margin-top:-6px;">Ringkasan otomatis dari semua catatan Anda hari ini.</p>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <h2 class="card-title" style="margin:0;"><span class="dot"></span> Progres hari ini</h2>
+          <button class="btn btn-ghost btn-sm" data-open-progress>Lihat semua</button>
+        </div>
         <div class="progress-lines">
           <div><span>Cakupan jadwal 24 jam</span><strong class="mono">${todaySummary.coverage}% (${(todaySummary.minutes / 60).toFixed(1)} jam)</strong></div>
-          <div><span>Kebiasaan selesai</span><strong class="mono">${todaySummary.habits.length}/${(state.schedule.habits || []).length}</strong></div>
-          <div><span>Top 3 prioritas</span><strong class="mono">${todaySummary.top3.length}/3</strong></div>
+          <div><span>Kebiasaan selesai</span><strong class="mono">${todaySummary.habits.length}/${habits.length}</strong></div>
+          <div><span>Top 3 prioritas</span><strong class="mono">${top3.length}/3</strong></div>
           <div><span>Jurnal energi & mood</span><strong class="mono">${todaySummary.mood ? `${todaySummary.mood.energy}/5 · ${todaySummary.mood.mood}/5` : 'Belum diisi'}</strong></div>
           <div><span>Catatan cepat</span><strong class="mono">${todaySummary.notes.length}</strong></div>
         </div>
-        <button class="btn btn-sm" style="margin-top:14px;" data-open-progress>
-          ${icon('spark', 15)} Lihat Riwayat & Progres (Harian / Bulanan / Tahunan)
-        </button>
       </section>
 
       <section class="card">
-        <h2 class="card-title"><span class="dot"></span> Catatan cepat hari ini</h2>
-        <p class="small muted" style="margin-top:-6px;">Fitur ini sudah aktif untuk mencoba cara kerja simpan otomatis. Tulis apa pun yang ingin Anda ingat hari ini.</p>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <h2 class="card-title" style="margin:0;"><span class="dot"></span> Prioritas & kebiasaan</h2>
+          <button class="btn btn-ghost btn-sm" data-nav="schedule">Kelola</button>
+        </div>
+        <div class="small muted" style="margin-top:12px; font-weight:600;">Top 3 hari ini</div>
+        ${top3.length ? `
+          <ol class="summary-list">
+            ${top3.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}
+          </ol>
+        ` : '<p class="small dim" style="margin:6px 0 12px;">Belum ada prioritas yang dicatat.</p>'}
+        <div class="small muted" style="margin-top:14px; font-weight:600;">Kebiasaan</div>
+        ${habits.length ? `
+          <div class="summary-chips">
+            ${habits.map((h) => {
+              const done = todaySummary.habits.includes(h.name);
+              return `<span class="chip ${done ? 'chip-done' : ''}">${done ? '✓ ' : ''}${escapeHtml(h.name)}</span>`;
+            }).join('')}
+          </div>
+        ` : '<p class="small dim" style="margin:6px 0 0;">Belum ada kebiasaan yang ditambahkan.</p>'}
+      </section>
+
+      <section class="card">
+        <h2 class="card-title"><span class="dot"></span> Catatan cepat</h2>
+        <p class="small muted" style="margin-top:-6px;">Tulis hal penting yang ingin Anda ingat. Tersimpan otomatis di perangkat ini.</p>
         <form id="quick-note-form" class="form-row" style="margin-top:14px;">
           <div class="field" style="flex:1 1 240px;">
             <label for="quick-note-input">Catatan</label>
@@ -89,7 +115,7 @@ export function renderDashboard() {
         <div style="margin-top:16px;">
           ${notes.length === 0 ? `
             <div class="empty" style="padding:22px 10px;">
-              <p class="small">Belum ada catatan hari ini. Coba tulis satu kalimat di atas.</p>
+              <p class="small">Belum ada catatan hari ini.</p>
             </div>
           ` : notes.map(([, note]) => `
             <div class="note-item">
@@ -104,16 +130,22 @@ export function renderDashboard() {
       </section>
 
       <section class="card">
-        <h2 class="card-title"><span class="dot"></span> Peta jalan Orbit</h2>
-        <p class="small muted" style="margin-top:-6px;">Urutan dibangun dari fondasi yang saling terhubung.</p>
-        <ul class="feature-list">
-          <li>${icon('check', 16)} <span><strong>Fase 1 · Fondasi</strong> — tampilan, navigasi, simpan otomatis, backup <span class="badge accent">Aktif</span></span></li>
-          <li>${icon('check', 16)} <span><strong>Fase 2 · Jadwal & Kebiasaan</strong> — time block, habits, anti-bentrok <span class="badge accent">Aktif</span></span></li>
-          <li>${icon('academic', 16)} <span><strong>Fase 3 · Akademik</strong> — mata kuliah, tugas, absensi, IPK, Pomodoro</span></li>
-          <li>${icon('fitness', 16)} <span><strong>Fase 4 · Gym</strong> — program, otot, nutrisi, slot otomatis anti-tabrak</span></li>
-          <li>${icon('finance', 16)} <span><strong>Fase 5 · Keuangan</strong> — dompet, utang, tabungan, anggaran, laporan</span></li>
-          <li>${icon('spark', 16)} <span><strong>Fase 6 · Publikasi</strong> — uji coba & link GitHub Pages untuk iPhone</span></li>
-        </ul>
+        <h2 class="card-title"><span class="dot"></span> Akses cepat</h2>
+        <p class="small muted" style="margin-top:-6px;">Pintasan ke bagian yang paling sering digunakan.</p>
+        <div class="quick-links">
+          <button class="quick-link" data-nav="schedule">
+            <span class="quick-link-icon">${icon('schedule', 18)}</span>
+            <span><strong>Timeline Harian</strong><small>Atur blok waktu & cek tabrakan jadwal</small></span>
+          </button>
+          <button class="quick-link" data-open-progress>
+            <span class="quick-link-icon">${icon('spark', 18)}</span>
+            <span><strong>Riwayat & Progres</strong><small>Rekap harian, mingguan, bulanan, tahunan</small></span>
+          </button>
+          <button class="quick-link" data-nav="settings">
+            <span class="quick-link-icon">${icon('settings', 18)}</span>
+            <span><strong>Pengaturan & Backup</strong><small>Profil, cadangan, dan pemulihan data</small></span>
+          </button>
+        </div>
       </section>
     </div>
   `;

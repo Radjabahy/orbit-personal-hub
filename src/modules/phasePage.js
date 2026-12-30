@@ -1,27 +1,14 @@
 // ============================================================
-// phasePage.js — Halaman pengantar untuk modul yang belum dibangun
+// phasePage.js — Halaman untuk modul yang sedang disiapkan
 // ============================================================
-// Ini bukan "tempat kosong": tiap halaman sudah memuat daftar fitur
-// yang akan kita bangun di fase tersebut, supaya Anda bisa memantau
-// progres dan memberi masukan sebelum kode dibuat.
+// Menampilkan cakupan fitur secara rapi tanpa mengganggu
+// tampilan produk secara keseluruhan.
 
 import { icon } from '../core/utils.js';
 
 const MODULES = {
-  schedule: {
-    phase: 'Fase 2',
-    title: 'Jadwal & Kegiatan Positif',
-    desc: 'Mengatur waktu dari pagi sampai malam, membangun kebiasaan baik, dan menjadi fondasi anti-bentrok untuk semua modul.',
-    features: [
-      'Time block pagi–malam (blok tetap & fleksibel, warna, durasi)',
-      'Kebiasaan harian (checklist, streak beruntun, kalender heatmap)',
-      'Rutinitas pagi & malam yang bisa dipakai ulang',
-      'Top 3 prioritas harian + jurnal energi & mood',
-      'Deteksi bentrok otomatis antar blok'
-    ]
-  },
   academic: {
-    phase: 'Fase 3',
+    eyebrow: 'Akademik',
     title: 'Tugas & Akademik',
     desc: 'Semua urusan kuliah tertata rapi: jadwal, deadline, absensi, nilai, hingga sesi belajar fokus.',
     features: [
@@ -34,7 +21,7 @@ const MODULES = {
     ]
   },
   fitness: {
-    phase: 'Fase 4',
+    eyebrow: 'Gym & Kebugaran',
     title: 'Gym & Kebugaran',
     desc: 'Latihan terencana untuk membentuk otot, otomatis disesuaikan dengan jadwal Anda agar tidak bertabrakan.',
     features: [
@@ -47,7 +34,7 @@ const MODULES = {
     ]
   },
   finance: {
-    phase: 'Fase 5',
+    eyebrow: 'Keuangan',
     title: 'Keuangan Lengkap',
     desc: 'Bukan sekadar catat uang masuk-keluar, tapi gambaran penuh kondisi finansial Anda.',
     features: [
@@ -67,19 +54,19 @@ export function renderPhasePage(key) {
 
   return `
     <div class="page-head">
-      <div class="eyebrow">${mod.phase}</div>
+      <div class="eyebrow">${mod.eyebrow}</div>
       <h1 class="page-title">${mod.title}</h1>
       <p class="page-desc">${mod.desc}</p>
     </div>
 
     <div class="hero-banner">
-      <span class="badge soon">Akan dibangun di ${mod.phase}</span>
-      <h2 style="margin-top:12px;">Rencana fitur sudah disiapkan</h2>
-      <p>Kita akan membangun halaman ini satu per satu, langsung Anda coba, lalu perbaiki bersama sebelum lanjut.</p>
+      <span class="badge soon">Dalam pengembangan</span>
+      <h2 style="margin-top:12px;">Modul ini sedang disiapkan</h2>
+      <p>Jadwal, kebiasaan, dan riwayat progres sudah dapat digunakan sekarang. Modul ini akan terhubung langsung dengan mesin anti-bentrok yang sama.</p>
     </div>
 
     <div class="card">
-      <h2 class="card-title"><span class="dot"></span> Yang akan ada di halaman ini</h2>
+      <h2 class="card-title"><span class="dot"></span> Cakupan fitur</h2>
       <ul class="feature-list">
         ${mod.features.map((f) => `<li>${icon('check', 16)} <span>${f}</span></li>`).join('')}
       </ul>
