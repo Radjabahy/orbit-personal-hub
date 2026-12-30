@@ -522,6 +522,63 @@ textarea { resize: vertical; min-height: 76px; }
 }
 .tpl-editor-row .input { padding: 8px 10px; font-size: 13px; }
 
+/* Pola makan 2x sehari */
+.meal-list { display: grid; gap: 9px; margin-top: 14px; }
+.meal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  transition: border-color 0.15s, background 0.15s;
+}
+.meal-row.is-done { border-color: var(--accent-border); background: linear-gradient(135deg, var(--accent-soft), transparent 65%), var(--bg); }
+.meal-check { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; min-width: 0; cursor: pointer; }
+.meal-check input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+.meal-icon {
+  width: 34px; height: 34px; border-radius: 9px;
+  background: var(--bg-hover); color: var(--text-muted);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.meal-row.is-done .meal-icon { background: var(--accent-soft); color: var(--accent); }
+.meal-check strong { display: block; font-size: 14px; }
+.meal-check small { display: block; font-size: 11px; color: var(--text-dim); }
+.meal-fields { display: flex; gap: 8px; flex: 1 1 260px; align-items: center; }
+.meal-fields [type="time"] { flex: 0 0 128px; width: 128px; padding: 8px 10px; font-size: 13px; }
+.meal-fields [data-meal-note] { flex: 1; min-width: 120px; padding: 8px 10px; font-size: 13px; }
+
+/* Rekomendasi progres */
+.insight-list { display: grid; gap: 8px; margin-top: 14px; }
+.insight-row {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.insight-row strong { display: block; font-size: 13px; }
+.insight-row p { margin: 3px 0 0; font-size: 12px; color: var(--text-muted); }
+.insight-icon {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center; flex-shrink: 0;
+  background: var(--bg-hover); color: var(--text-dim);
+}
+.insight-row.tone-up { border-color: rgba(52, 211, 153, 0.24); }
+.insight-row.tone-up .insight-icon { background: var(--accent-soft); color: var(--accent); }
+.insight-row.tone-down { border-color: rgba(251, 191, 36, 0.3); }
+.insight-row.tone-down .insight-icon { background: rgba(251, 191, 36, 0.1); color: var(--warning); }
+.insight-focus {
+  margin-top: 12px; padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+.insight-focus strong { display: block; font-size: 12px; color: var(--accent); }
+.insight-focus span { display: block; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
 .saved-box {
   margin-top: 12px;
   padding: 12px 14px;
@@ -626,4 +683,6 @@ textarea { resize: vertical; min-height: 76px; }
   .tpl-editor-row [data-tpl-remove] { grid-column: 3; }
   .tpl-editor-row [data-tpl-start] { grid-column: 1; }
   .tpl-editor-row [data-tpl-end] { grid-column: 2; }
+  .meal-fields { flex: 1 1 100%; }
+  .meal-fields [type="time"] { flex: 0 0 118px; width: 118px; }
 }

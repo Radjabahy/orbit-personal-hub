@@ -72,7 +72,9 @@ export const icons = {
   download: '<path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/>',
   upload: '<path d="M12 21V9m0 0 4 4m-4-4-4 4M4 5h16"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/>',
-  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>'
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+  meal: '<path d="M6 3v7a2 2 0 0 0 2 2h1v9M9 3v7M4 3v5a3 3 0 0 0 3 3M17 3c-1.3 2-1.8 4.3-1.8 7H18V3h-1zm0 7v11"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'
 };
 
 export function icon(name, size = 20) {

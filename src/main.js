@@ -83,7 +83,8 @@ document.addEventListener('submit', (event) => {
 
 // Perubahan input tanggal / checkbox / file
 document.addEventListener('change', (event) => {
-  if (event.target.id === 'schedule-date' || event.target.matches('[data-toggle-habit]')) {
+  if (event.target.id === 'schedule-date' ||
+      event.target.matches('[data-toggle-habit], [data-toggle-meal], [data-meal-time], [data-meal-note]')) {
     dispatch(event);
     return;
   }

@@ -9,6 +9,9 @@ import {
   validateBlock, findConflicts, findFreeSlots, totalScheduledMinutes, minutesToTime
 } from '../core/conflict.js';
 import { renderProgressTab, handleProgressAction } from './progress.js';
+import {
+  mealEntry, mealSummary, averageSecondMealTime
+} from '../core/progress.js';
 
 // State tampilan halaman (tidak ikut tersimpan di data)
 let activeTab = 'timeline';   // 'timeline' | 'habits' | 'focus' | 'progress'
@@ -254,19 +257,58 @@ function renderTimeline(state) {
   `;
 }
 
+function renderMealCard(state) {
+  const today = todayISO();
+  const summary = mealSummary(state, today);
+  const avg = averageSecondMealTime(state, today, 7);
+
+  return `
+    <section class="card meal-card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h2 class="card-title" style="margin:0;"><span class="dot"></span> Pola Makan Harian</h2>
+        <span class="badge ${summary.both ? 'accent' : ''}">${summary.doneCount}/2 kali${summary.streak ? ` · 🔥 ${summary.streak} hari` : ''}</span>
+      </div>
+      <p class="small muted" style="margin-top:8px;">Dua kali makan tiap hari untuk menjaga pola & mencegah telat makan. Makan ke-2 bebas jamnya — catat saat selesai, tidak ikut anti-bentrok jadwal.</p>
+      <div class="meal-list">
+        ${summary.slots.map((slot) => `
+          <div class="meal-row ${slot.done ? 'is-done' : ''}">
+            <label class="meal-check">
+              <input type="checkbox" data-toggle-meal="${slot.key}" ${slot.done ? 'checked' : ''} />
+              <span class="meal-icon">${icon('meal', 18)}</span>
+              <span><strong>${slot.label}</strong><small>${slot.hint}</small></span>
+            </label>
+            <div class="meal-fields">
+              <input class="input" type="time" data-meal-time="${slot.key}" value="${escapeHtml(slot.time || '')}" aria-label="Jam ${slot.label}" />
+              <input class="input" data-meal-note="${slot.key}" value="${escapeHtml(slot.note || '')}" placeholder="Catatan (opsional)" maxlength="80" aria-label="Catatan ${slot.label}" />
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="small dim" style="margin-top:10px;">
+        ${avg.label
+          ? `Rata-rata jam makan ke-2 (7 hari terakhir): <strong class="mono">${avg.label}</strong> dari ${avg.count} kali tercatat.`
+          : 'Catat jam makan ke-2 beberapa hari agar Orbit bisa melihat pola & memberi saran waktu.'}
+      </div>
+    </section>
+  `;
+}
+
 function renderHabits(state) {
   const habits = state.schedule.habits;
   const today = todayISO();
   const logs = state.schedule.habitLogs || {};
   const days = lastNDays(14, today);
   const doneToday = habits.filter((h) => logs[today]?.[h.id]).length;
+  const mealsDone = mealSummary(state, today).doneCount;
 
   return `
     <div class="hero-banner" style="margin-bottom:16px;">
       <span class="badge accent">Konsistensi &gt; intensitas</span>
-      <h2 style="margin-top:12px;">${doneToday} dari ${habits.length} kebiasaan selesai hari ini</h2>
-      <p>Centang tiap hari, lihat streak beruntun dan peta 14 hari terakhir.</p>
+      <h2 style="margin-top:12px;">${doneToday} dari ${habits.length} kebiasaan · ${mealsDone}/2 pola makan hari ini</h2>
+      <p>Centang tiap hari, jaga dua kali makan, dan lihat streak beruntun serta peta 14 hari terakhir.</p>
     </div>
+
+    ${renderMealCard(state)}
 
     <div class="grid grid-2">
       <section class="card">
@@ -308,7 +350,7 @@ function renderHabits(state) {
 
       <section class="card">
         <h2 class="card-title"><span class="dot"></span> Peta 14 hari terakhir</h2>
-        <p class="small muted" style="margin-top:-6px;">Kotak hijau = kebiasaan dilakukan.</p>
+        <p class="small muted" style="margin-top:-6px;">Kotak hijau = kebiasaan atau makan dilakukan. Arahkan kursor/tekan kotak untuk melihat jamnya.</p>
         <div class="heatmap-wrap">
           <div class="heatmap">
             <div></div>
@@ -318,6 +360,13 @@ function renderHabits(state) {
               ${days.map((d) => {
                 const done = !!logs[d]?.[h.id];
                 return `<div class="heatmap-cell ${done ? 'done' : ''}" title="${d} · ${escapeHtml(h.name)}"></div>`;
+              }).join('')}
+            `).join('')}
+            ${mealSummary(state, today).slots.map((slot) => `
+              <div class="heatmap-label small muted" title="${slot.label}">${slot.label}</div>
+              ${days.map((d) => {
+                const entry = mealEntry(state, d, slot.key);
+                return `<div class="heatmap-cell ${entry.done ? 'done' : ''}" title="${d} · ${slot.label}${entry.time ? ' · ' + entry.time : ''}"></div>`;
               }).join('')}
             `).join('')}
           </div>
@@ -622,6 +671,43 @@ export function handleScheduleAction(event) {
       else delete draft.schedule.habitLogs[today][id];
     });
     return { message: checked ? 'Kebiasaan ditandai selesai 🔥' : 'Tanda dicoret.' };
+  }
+
+  // Pola makan 2x sehari (jam ke-2 fleksibel, tidak ikut anti-bentrok)
+  const mealToggle = event.target.closest('[data-toggle-meal]');
+  if (mealToggle) {
+    const key = mealToggle.dataset.toggleMeal;
+    const checked = mealToggle.checked;
+    const now = new Date();
+    const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    update((draft) => {
+      const today = todayISO();
+      if (!draft.schedule.meals[today]) draft.schedule.meals[today] = {};
+      const entry = draft.schedule.meals[today][key] || { done: false, time: '', note: '' };
+      entry.done = checked;
+      if (checked && !entry.time) entry.time = nowTime;
+      draft.schedule.meals[today][key] = entry;
+    });
+    const label = key === 'breakfast' ? 'Sarapan' : 'Makan ke-2';
+    return { message: checked ? `${label} tercatat.` : `Tanda ${label.toLowerCase()} dicoret.` };
+  }
+  if (event.target.matches('[data-meal-time], [data-meal-note]')) {
+    const key = event.target.dataset.mealTime || event.target.dataset.mealNote;
+    const isTime = event.target.matches('[data-meal-time]');
+    const value = String(event.target.value || '').trim();
+    update((draft) => {
+      const today = todayISO();
+      if (!draft.schedule.meals[today]) draft.schedule.meals[today] = {};
+      const entry = draft.schedule.meals[today][key] || { done: false, time: '', note: '' };
+      if (isTime) {
+        entry.time = value;
+        if (value) entry.done = true;
+      } else {
+        entry.note = value;
+      }
+      draft.schedule.meals[today][key] = entry;
+    });
+    return { message: isTime ? (value ? 'Jam makan tersimpan.' : 'Jam makan dikosongkan.') : 'Catatan makan tersimpan.' };
   }
 
   // Hapus kebiasaan

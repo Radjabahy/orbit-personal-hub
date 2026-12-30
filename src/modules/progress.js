@@ -7,6 +7,7 @@ import {
   periodRange, shiftPeriod, computeProgress, buildSeries,
   daySummary, activeDayStreak, allHistoryDates
 } from '../core/progress.js';
+import { buildPeriodInsights } from '../core/insights.js';
 
 let period = 'month';          // 'day' | 'week' | 'month' | 'year'
 let anchor = todayISO();
@@ -44,6 +45,12 @@ function renderDayDetail(summary) {
               : '<div class="small dim">Belum ada yang dicentang</div>'}
           </div>
           <div>
+            <div class="history-label">Pola makan (${summary.meals.doneCount}/2)</div>
+            ${summary.meals.doneCount
+              ? `<div class="small muted">${summary.meals.slots.filter((s) => s.done).map((s) => `${s.label}${s.time ? ` ${s.time}` : ''}${s.note ? ` (${s.note})` : ''}`).map(escapeHtml).join(' · ')}</div>`
+              : '<div class="small dim">Belum ada check-in makan</div>'}
+          </div>
+          <div>
             <div class="history-label">Energi / Mood / Jurnal</div>
             ${summary.mood ? `
               <div class="small muted">Energi ${summary.mood.energy}/5 · Mood ${summary.mood.mood}/5</div>
@@ -72,10 +79,14 @@ export function renderProgressTab() {
   const maxBar = Math.max(60, ...series.map((s) => s.minutes));
   const streak = activeDayStreak(state);
   const allDates = allHistoryDates(state);
+  const periodInsights = buildPeriodInsights(state, period, anchor);
 
   const totalRecords = {
     blok: (state.schedule.blocks || []).length,
     kebiasaan: Object.values(state.schedule.habitLogs || {}).reduce((n, day) => n + Object.keys(day || {}).length, 0),
+    makan: Object.values(state.schedule.meals || {}).reduce(
+      (n, day) => n + (['breakfast', 'second'].filter((k) => day?.[k]?.done).length), 0
+    ),
     top3: Object.values(state.schedule.top3 || {}).filter((v) => v?.some((t) => String(t || '').trim())).length,
     jurnal: Object.keys(state.schedule.moodLogs || {}).length,
     catatan: Object.values(state.schedule.dailyLogs || {}).reduce((n, arr) => n + (arr?.length || 0), 0)
@@ -88,7 +99,7 @@ export function renderProgressTab() {
     <div class="hero-banner" style="margin-bottom:16px;">
       <span class="badge accent">Semua catatan terlihat · tidak ada yang hilang</span>
       <h2 style="margin-top:12px;">Progres ${PERIOD_LABELS[period]} · ${escapeHtml(label)}</h2>
-      <p>Dihitung otomatis dari jadwal, kebiasaan, Top 3, jurnal, dan catatan cepat yang Anda simpan.</p>
+      <p>Dihitung otomatis dari jadwal, kebiasaan, pola makan, Top 3, jurnal, dan catatan cepat yang Anda simpan.</p>
     </div>
 
     <div class="date-bar card">
@@ -115,16 +126,32 @@ export function renderProgressTab() {
         <div class="small dim">${stats.totalHabitChecks} dari ${stats.habitPossible} kali</div>
       </div>
       <div class="card">
-        <div class="stat-label">Hari aktif</div>
-        <div class="stat-value mono">${stats.activeDays}/${stats.dates.length}</div>
-        <div class="small dim">🔥 Streak ${streak} hari berturut</div>
+        <div class="stat-label">Pola makan 2×</div>
+        <div class="stat-value mono">${stats.mealRate}%</div>
+        <div class="small dim">${stats.mealChecks}/${stats.mealPossible} kali · ${stats.mealBothDays} hari lengkap${stats.avgSecondMeal ? ` · makan ke-2 ±${stats.avgSecondMeal}` : ''}</div>
       </div>
       <div class="card">
-        <div class="stat-label">Rata-rata energi / mood</div>
-        <div class="stat-value mono">${stats.avgEnergy} / ${stats.avgMood}</div>
-        <div class="small dim">${stats.journalDays} jurnal · ${stats.totalNotes} catatan cepat</div>
+        <div class="stat-label">Hari aktif</div>
+        <div class="stat-value mono">${stats.activeDays}/${stats.dates.length}</div>
+        <div class="small dim">🔥 Streak ${streak} hari · energi ${stats.avgEnergy} / mood ${stats.avgMood}</div>
       </div>
     </div>
+
+    <section class="card insight-panel" style="margin-top:16px;">
+      <h2 class="card-title"><span class="dot"></span> Rekomendasi progres ${PERIOD_LABELS[period]}</h2>
+      <p class="small muted" style="margin-top:-6px;">Perbandingan dengan periode sebelumnya yang sama panjangnya.</p>
+      <div class="insight-list">
+        ${periodInsights.map((item) => `
+          <div class="insight-row tone-${item.tone}">
+            <span class="insight-icon">${icon(item.icon, 16)}</span>
+            <div>
+              <strong>${escapeHtml(item.label)}</strong>
+              <p>${escapeHtml(item.text)}</p>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </section>
 
     <div class="grid grid-2" style="margin-top:16px;">
       <section class="card">
@@ -150,6 +177,7 @@ export function renderProgressTab() {
         <div class="record-list">
           <div><span>Blok jadwal</span><strong class="mono">${totalRecords.blok}</strong></div>
           <div><span>Centang kebiasaan</span><strong class="mono">${totalRecords.kebiasaan}</strong></div>
+          <div><span>Check-in pola makan</span><strong class="mono">${totalRecords.makan}</strong></div>
           <div><span>Hari dengan Top 3</span><strong class="mono">${totalRecords.top3}</strong></div>
           <div><span>Entri jurnal energi & mood</span><strong class="mono">${totalRecords.jurnal}</strong></div>
           <div><span>Catatan cepat</span><strong class="mono">${totalRecords.catatan}</strong></div>

@@ -5,7 +5,14 @@
 // lalu dirangkum per hari, minggu, bulan, dan tahun.
 
 import { todayISO, toMinutes } from './utils.js';
-import { totalScheduledMinutes } from './conflict.js';
+import { totalScheduledMinutes, minutesToTime } from './conflict.js';
+
+// Dua check-in pola makan harian.
+// Makan ke-2 sengaja tidak ikut time block / anti-bentrok karena jamnya fleksibel.
+export const MEAL_SLOTS = [
+  { key: 'breakfast', label: 'Sarapan', hint: 'Pagi · jam tetap' },
+  { key: 'second', label: 'Makan ke-2', hint: 'Siang / sore / malam · jam fleksibel' }
+];
 
 function parseISO(iso) {
   const [y, m, d] = String(iso).split('-').map(Number);
@@ -75,12 +82,53 @@ function isoMonth(iso) {
   return iso.slice(0, 7);
 }
 
+// --- Pola makan 2x sehari -------------------------------------------------
+export function mealEntry(state, date, key) {
+  return state.schedule.meals?.[date]?.[key] || { done: false, time: '', note: '' };
+}
+
+function avgTimeLabel(times) {
+  if (!times.length) return null;
+  const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length);
+  return minutesToTime(Math.min(1439, Math.max(0, avg)));
+}
+
+export function averageSecondMealTime(state, endDate = todayISO(), days = 7) {
+  const times = listDates(addDays(endDate, -(days - 1)), endDate)
+    .map((d) => mealEntry(state, d, 'second'))
+    .filter((m) => m.done && m.time)
+    .map((m) => toMinutes(m.time));
+  return { label: avgTimeLabel(times), count: times.length };
+}
+
+// Streak hari dengan dua kali makan tercatat
+export function mealBothStreak(state, endDate = todayISO()) {
+  const bothDone = (d) => MEAL_SLOTS.every((slot) => mealEntry(state, d, slot.key).done);
+  let cursor = bothDone(endDate) ? endDate : addDays(endDate, -1);
+  let count = 0;
+  while (bothDone(cursor) && count < 3650) {
+    count++;
+    cursor = addDays(cursor, -1);
+  }
+  return count;
+}
+
+export function mealSummary(state, date) {
+  const slots = MEAL_SLOTS.map((slot) => ({ ...slot, ...mealEntry(state, date, slot.key) }));
+  const doneCount = slots.filter((s) => s.done).length;
+  return { date, slots, doneCount, both: doneCount === MEAL_SLOTS.length, streak: mealBothStreak(state, date) };
+}
+
 // Apakah suatu tanggal memiliki catatan apa pun?
 export function hasAnyActivity(state, date) {
   const s = state.schedule;
   return (
     (s.blocks || []).some((b) => b.date === date) ||
     !!(s.habitLogs?.[date] && Object.keys(s.habitLogs[date]).length) ||
+    MEAL_SLOTS.some((slot) => {
+      const m = mealEntry(state, date, slot.key);
+      return m.done || !!m.time || !!String(m.note || '').trim();
+    }) ||
     !!(s.top3?.[date]?.some((t) => String(t || '').trim())) ||
     !!s.moodLogs?.[date] ||
     !!(s.dailyLogs?.[date]?.length)
@@ -97,6 +145,7 @@ export function daySummary(state, date) {
   const top3 = (s.top3?.[date] || []).filter((t) => String(t || '').trim());
   const mood = s.moodLogs?.[date] || null;
   const notes = s.dailyLogs?.[date] || [];
+  const meals = mealSummary(state, date);
 
   return {
     date,
@@ -104,6 +153,7 @@ export function daySummary(state, date) {
     minutes: totalScheduledMinutes(blocks, date),
     coverage: Math.round((totalScheduledMinutes(blocks, date) / 1440) * 100),
     habits,
+    meals,
     top3,
     mood,
     notes,
@@ -130,6 +180,14 @@ export function computeProgress(state, start, end) {
   const avgEnergy = energies.length ? (energies.reduce((a, b) => a + b, 0) / energies.length).toFixed(1) : '-';
   const avgMood = moods.length ? (moods.reduce((a, b) => a + b, 0) / moods.length).toFixed(1) : '-';
 
+  const mealChecks = summaries.reduce((s, x) => s + x.meals.doneCount, 0);
+  const mealPossible = dates.length * MEAL_SLOTS.length;
+  const mealBothDays = summaries.filter((x) => x.meals.both).length;
+  const secondTimes = summaries
+    .map((x) => x.meals.slots.find((s) => s.key === 'second'))
+    .filter((m) => m?.done && m.time)
+    .map((m) => toMinutes(m.time));
+
   return {
     dates,
     summaries,
@@ -140,6 +198,12 @@ export function computeProgress(state, start, end) {
     habitRate: habitsCount && dates.length
       ? Math.round((totalHabitChecks / (habitsCount * dates.length)) * 100)
       : 0,
+    mealChecks,
+    mealPossible,
+    mealRate: mealPossible ? Math.round((mealChecks / mealPossible) * 100) : 0,
+    mealBothDays,
+    avgSecondMeal: avgTimeLabel(secondTimes),
+    secondMealSamples: secondTimes.length,
     top3Days,
     journalDays,
     totalNotes,
@@ -209,6 +273,11 @@ export function allHistoryDates(state) {
   Object.entries(s.habitLogs || {}).forEach(([d, v]) => { if (v && Object.keys(v).length) dates.add(d); });
   Object.entries(s.top3 || {}).forEach(([d, v]) => { if (v?.some((t) => String(t || '').trim())) dates.add(d); });
   Object.keys(s.moodLogs || {}).forEach((d) => dates.add(d));
+  Object.entries(s.meals || {}).forEach(([d, v]) => {
+    if (MEAL_SLOTS.some((slot) => v?.[slot.key]?.done || v?.[slot.key]?.time || String(v?.[slot.key]?.note || '').trim())) {
+      dates.add(d);
+    }
+  });
   Object.entries(s.dailyLogs || {}).forEach(([d, v]) => { if (v?.length) dates.add(d); });
   return [...dates].sort().reverse();
 }

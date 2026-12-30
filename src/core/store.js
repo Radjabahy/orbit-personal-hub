@@ -45,10 +45,11 @@ function createDefaultData() {
       habitLogs: {},      // Fase 2: { tanggal: { idKebiasaan: true } }
       dailyLogs: {},      // Fase 1: catatan cepat harian
       templates: [],      // rutinitas harian yang bisa dipakai ulang
-      top3: {},           // Fase 2: { tanggal: [prioritas1, prioritas2, prioritas3] }
-      moodLogs: {},       // Fase 2: { tanggal: { energy, mood, note } }
+      top3: {},           // { tanggal: [prioritas1, prioritas2, prioritas3] }
+      moodLogs: {},       // { tanggal: { energy, mood, note } }
+      meals: {},          // { tanggal: { breakfast: {done,time,note}, second: {done,time,note} } }
       seeded: false,      // penanda contoh awal (v1)
-      seedVersion: 2      // penanda pembaruan contoh (v3: rutinitas 24 jam saja)
+      seedVersion: 3      // penanda pembaruan contoh (v3: rutinitas 24 jam saja)
     },
     fitness: {
       profile: {},        // Fase 4: berat, tinggi, target, makro
